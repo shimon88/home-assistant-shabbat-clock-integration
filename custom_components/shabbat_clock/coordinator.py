@@ -519,11 +519,11 @@ class ShabbatClockCoordinator(DataUpdateCoordinator):
 
         A command is decided when the current slot flips between active and
         inactive, or when activation conditions become met during an active
-        slot. Off to on turns entities on when activation conditions are met.
-        On to off turns entities off. Conditions becoming met while the slot
-        is already on turns entities on. The next slot with the same on/off
-        state does not change the load. Later ticks may only finish the
-        command from that edge (retries, climate temperature).
+        slot. Off to on turns entities on and on to off turns entities off,
+        both only while activation conditions are met. Conditions becoming met
+        while the slot is already on turns entities on. The next slot with the
+        same on/off state does not change the load. Later ticks may only
+        finish the command from that edge (retries, climate temperature).
         """
         previous_on = self._last_should_be_on
         slot_changed = previous_on is not None and should_be_on != previous_on
@@ -534,22 +534,22 @@ class ShabbatClockCoordinator(DataUpdateCoordinator):
 
         if slot_changed:
             self._begin_control_edge()
-            if should_be_on and not self._home_status:
-                self._control_intent = None
+
+        if not self._home_status:
+            # A blocked timer sends nothing, including an unfinished command.
+            self._control_intent = None
+            if slot_changed:
                 _LOGGER.debug(
-                    "Activation conditions not met, skipping turn on "
+                    "Activation conditions not met, skipping slot change "
                     "(slot_active=%s)",
                     should_be_on,
                 )
-            else:
-                self._control_intent = should_be_on
+        elif slot_changed:
+            self._control_intent = should_be_on
         elif home_just_met and should_be_on:
             # Conditions became met while the slot was already on: turn on now.
             self._begin_control_edge()
             self._control_intent = True
-        elif self._control_intent is True and not self._home_status:
-            # Conditions dropped before the on command finished.
-            self._control_intent = None
 
         return self._control_intent
 

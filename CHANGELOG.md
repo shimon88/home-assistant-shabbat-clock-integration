@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.8] - 2026-12-29
+
+### Fixed
+- 🔌 A blocked timer no longer turns loads off when a slot ends. Previously unmet activation conditions blocked only the on command, so an outlet with a Shabbat condition was still turned off every weekday night at the end of its schedule. If conditions stop being met during an on slot, for example when Shabbat ends, the load now stays on when that slot ends.
+
 ## [2.0.7] - 2026-11-01
 
 ### Fixed

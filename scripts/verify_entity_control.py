@@ -2,9 +2,9 @@
 
 Verifies:
   1. A slot flip off to on turns entities on when conditions are met
-  2. A slot flip on to off turns entities off, even if conditions are unmet
+  2. A slot flip on to off turns entities off when conditions are met
   3. The same on/off state across slots does not change the load
-  4. Unmet conditions skip the turn-on edge and do not turn a load off mid-slot
+  4. Unmet conditions block every command, both on and off
   5. A disabled timer still skips all entity control
   6. Unavailable entities are skipped and the off is sent once they return
   7. Retry cap stops further commands for the same edge
@@ -170,6 +170,7 @@ def make_coordinator(
     coordinator.config_entry = config_entry
     coordinator._enabled = enabled
     coordinator._home_status = home_status
+    coordinator._last_home_status = home_status
     coordinator._last_controlled_states = {}
     coordinator._last_command_times = {}
     coordinator._command_attempts = {}
@@ -229,8 +230,8 @@ async def run_cases() -> None:
     coord._last_should_be_on = True
     await coord._control_entities()
     check(
-        "on to off with unmet conditions: climate is turned off",
-        len(climate_off_calls(coord.hass)) == 1,
+        "on to off with unmet conditions: climate stays on",
+        coord.hass.services.calls == [],
         f"calls={coord.hass.services.calls}",
     )
 
@@ -338,8 +339,8 @@ async def run_cases() -> None:
     coord.hass.services.calls.clear()
     await coord._async_on_schedule_tick(None)  # type: ignore[arg-type]
     check(
-        "minute tick into inactive slot with conditions still false: climate is turned off",
-        len(climate_off_calls(coord.hass)) == 1,
+        "minute tick into inactive slot with conditions still false: climate stays on",
+        coord.hass.services.calls == [],
         f"calls={coord.hass.services.calls}",
     )
 
@@ -382,8 +383,11 @@ async def run_cases() -> None:
     coord.hass.services.calls.clear()
     await coord._async_on_schedule_tick(None)  # type: ignore[arg-type]
     check(
-        "conditions become met while the slot stays on: load is left unchanged",
-        coord._home_status is True and coord.hass.services.calls == [],
+        "conditions become met while the slot stays on: loads are turned on",
+        coord._home_status is True
+        and len(climate_on_calls(coord.hass)) == 1
+        and ("homeassistant", "turn_on", {"entity_id": switch_id})
+        in coord.hass.services.calls,
         f"home_status={coord._home_status} calls={coord.hass.services.calls}",
     )
 
@@ -531,8 +535,8 @@ async def run_cases() -> None:
     }
     await coord._control_entities()
     check(
-        "on to off after conditions dropped: timer turns climate off",
-        len(climate_off_calls(coord.hass)) == 1,
+        "on to off after conditions dropped: climate stays on",
+        coord.hass.services.calls == [],
         f"calls={coord.hass.services.calls}",
     )
 
